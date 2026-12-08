@@ -25,7 +25,7 @@ rem ---- Remote mode config (keep USE_REMOTE=0 to use the local .ps1 only) ----
 set "USE_REMOTE=0"
 set "REPO_OWNER=qeqdr416"
 set "REPO_NAME=mythware-audit-scan"
-set "COMMIT_SHA=206dfdda00c973c3023dee7d8acfe2bd438db61c"
+set "COMMIT_SHA=08a7cecb317ffad3b4cc665bf7fc33c1dc64ba8f"
 
 rem ---- Admin check; re-launch elevated via UAC if needed ----
 net session >nul 2>&1

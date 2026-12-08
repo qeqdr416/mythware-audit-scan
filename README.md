@@ -142,7 +142,7 @@ bat 只是启动器，不能把 `.ps1` 改后缀当 `.bat` —— `cmd` 不认 P
 
 **本地模式（默认）**：真脚本必须在 bat 同目录。这条路径最稳，没有「下载并执行」的敏感行为，也不受 GitHub 连通性影响。
 
-**远程模式（`USE_REMOTE=1`）**：从 `raw.githubusercontent.com/qeqdr416/mythware-audit-scan/206dfdda00c973c3023dee7d8acfe2bd438db61c/Scan-MythwareAudit.ps1` 下载到 `%TEMP%` 再执行。仓库与 commit SHA 已在 bat 里填好并固定，默认关闭；只有把 `USE_REMOTE` 改成 `1` 才会走下载路径。
+**远程模式（`USE_REMOTE=1`）**：从 `raw.githubusercontent.com/qeqdr416/mythware-audit-scan/08a7cecb317ffad3b4cc665bf7fc33c1dc64ba8f/Scan-MythwareAudit.ps1` 下载到 `%TEMP%` 再执行。仓库与 commit SHA 已在 bat 里填好并固定，默认关闭；只有把 `USE_REMOTE` 改成 `1` 才会走下载路径。
 
 远程模式的注意事项：
 
