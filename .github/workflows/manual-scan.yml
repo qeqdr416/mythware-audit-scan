@@ -1,12 +1,12 @@
 name: manual-scan
 
-# 仅在仓库维护者手动点击 "Run workflow" 时执行。
-# 不配置 schedule / push 触发，避免任何自动化扫描行为。
+# Runs only when a maintainer clicks "Run workflow" in the Actions tab.
+# No schedule and no push trigger, so nothing runs automatically.
 on:
   workflow_dispatch:
     inputs:
       skip_web_probe:
-        description: '跳过 127.0.0.1/hostmanage 回环探测'
+        description: 'Skip the 127.0.0.1/hostmanage loopback probe'
         required: false
         default: 'false'
         type: choice
@@ -34,37 +34,40 @@ jobs:
       - name: Parse check (syntax only, PowerShell 5.1)
         shell: powershell
         run: |
+          $tokens = $null
           $errors = $null
-          [void][System.Management.Automation.Language.Parser]::ParseFile(
-            (Resolve-Path '.\Scan-MythwareAudit.ps1'),
-            [ref]$null,
-            [ref]$errors
-          )
+          $path = (Resolve-Path '.\Scan-MythwareAudit.ps1').Path
+          [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
           if ($errors -and $errors.Count -gt 0) {
             $errors | ForEach-Object { Write-Host $_.Message }
-            throw "语法解析失败：$($errors.Count) 个错误"
+            throw "Parse failed with $($errors.Count) error(s)."
           }
-          Write-Host "语法解析通过。"
+          Write-Host "Parse OK."
 
       - name: Run read-only scan
         shell: powershell
         env:
           SKIP_PROBE: ${{ inputs.skip_web_probe }}
         run: |
-          $args = @('-OutputPath', '.\out\result.json', '-MarkdownPath', '.\out\result.md')
-          if ($env:SKIP_PROBE -eq 'true') { $args += '-SkipWebProbe' }
           New-Item -ItemType Directory -Path .\out -Force | Out-Null
-          & .\Scan-MythwareAudit.ps1 @args
-          exit $LASTEXITCODE
+          # Hashtable splatting, so the -Name tokens bind as parameters.
+          # Array splatting would forward them as positional values instead.
+          $scanArgs = @{
+            OutputPath   = '.\out\result.json'
+            MarkdownPath = '.\out\result.md'
+          }
+          if ($env:SKIP_PROBE -eq 'true') { $scanArgs['SkipWebProbe'] = $true }
+          & .\Scan-MythwareAudit.ps1 @scanArgs
+          if (-not (Test-Path '.\out\result.json')) { throw 'Scanner did not produce result.json.' }
 
-      - name: Validate output against schema
+      - name: Validate output shape
         shell: pwsh
         run: |
           $json = Get-Content .\out\result.json -Raw -Encoding utf8 | ConvertFrom-Json
-          if (-not $json.risk_level) { throw 'result.json 缺少 risk_level' }
-          if (@('low','medium','high') -notcontains $json.risk_level) { throw "risk_level 非法: $($json.risk_level)" }
+          if (-not $json.risk_level) { throw 'result.json is missing risk_level.' }
+          if (@('low','medium','high') -notcontains $json.risk_level) { throw "Invalid risk_level: $($json.risk_level)" }
           foreach ($k in 'services','drivers','processes','registry_keys','web_endpoints','mythware_directories') {
-            if ($null -eq $json.findings.$k) { throw "findings.$k 缺失" }
+            if ($null -eq $json.findings.$k) { throw "findings.$k is missing." }
           }
           Write-Host "risk_level = $($json.risk_level)"
 

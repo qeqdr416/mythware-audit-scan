@@ -142,7 +142,7 @@ bat 只是启动器，不能把 `.ps1` 改后缀当 `.bat` —— `cmd` 不认 P
 
 **本地模式（默认）**：真脚本必须在 bat 同目录。这条路径最稳，没有「下载并执行」的敏感行为，也不受 GitHub 连通性影响。
 
-**远程模式（`USE_REMOTE=1`）**：从 `raw.githubusercontent.com/<owner>/<repo>/<commit-sha>/Scan-MythwareAudit.ps1` 下载到 `%TEMP%` 再执行。启用前必须把文件顶部的 `REPO_OWNER` / `REPO_NAME` / `COMMIT_SHA` 填成真实值。
+**远程模式（`USE_REMOTE=1`）**：从 `raw.githubusercontent.com/qeqdr416/mythware-audit-scan/206dfdda00c973c3023dee7d8acfe2bd438db61c/Scan-MythwareAudit.ps1` 下载到 `%TEMP%` 再执行。仓库与 commit SHA 已在 bat 里填好并固定，默认关闭；只有把 `USE_REMOTE` 改成 `1` 才会走下载路径。
 
 远程模式的注意事项：
 
@@ -152,6 +152,7 @@ bat 只是启动器，不能把 `.ps1` 改后缀当 `.bat` —— `cmd` 不认 P
 4. **EDR 会关注**「bat 下载并执行 PowerShell」这一组合，可能被拦截；机房环境还可能阻断 raw 域名。被拦时退回本地模式。
 5. **仍需管理员**：自提权会弹 UAC，因为读服务账户、驱动状态、`ProgramData\Microsoft\Protect` 需要提升。
 6. 精简系统若无 `Program Files (x86)`，该路径会记为 `exists: false`，属正常。
+7. **改了脚本就换 SHA**：`COMMIT_SHA` 指向的是历史提交，脚本更新后远程模式仍跑旧版。想用新版就同步改 bat 里的 SHA（和本节 URL），或直接用本地模式。
 
 ---
 
@@ -185,7 +186,7 @@ JSON 契约见 [`schemas/output.schema.json`](schemas/output.schema.json)，`add
 
 ---
 
-## 安全与伦理边界
+## 只读边界声明
 
 **脚本不含以下操作**（并已写入脚本头部注释）：
 
