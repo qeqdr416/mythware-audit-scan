@@ -1,0 +1,222 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.invalid/mythware-audit-scan/output.schema.json",
+  "title": "Mythware Audit Scan Result",
+  "description": "极域（Mythware / TopDomain）硬件审计与资产上报模块只读扫描结果",
+  "type": "object",
+  "required": [
+    "scan_time",
+    "tool_version",
+    "hostname",
+    "is_admin",
+    "risk_level",
+    "findings",
+    "summary"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "scan_time": {
+      "type": "string",
+      "description": "ISO 8601 时间戳（含时区偏移）",
+      "examples": ["2026-12-08T22:58:11.4210000+08:00"]
+    },
+    "tool_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "hostname": { "type": "string", "minLength": 1 },
+    "username": { "type": ["string", "null"] },
+    "is_admin": { "type": "boolean" },
+    "os_version": { "type": ["string", "null"] },
+    "risk_level": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    },
+    "risk_reasons": {
+      "type": "array",
+      "description": "支撑风险等级判定的具体依据，空数组表示无命中",
+      "items": { "type": "string" }
+    },
+    "findings": {
+      "type": "object",
+      "required": [
+        "services",
+        "drivers",
+        "processes",
+        "registry_keys",
+        "web_endpoints",
+        "mythware_directories"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "services": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/service" }
+        },
+        "drivers": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/driver" }
+        },
+        "processes": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/process" }
+        },
+        "registry_keys": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/registryKey" }
+        },
+        "web_endpoints": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/webEndpoint" }
+        },
+        "mythware_directories": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/directory" }
+        },
+        "startup_entries": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/startupEntry" }
+        },
+        "listening_ports": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/listeningPort" }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "description": "扫描过程中的非致命异常或说明",
+      "items": { "type": "string" }
+    },
+    "summary": { "type": "string", "minLength": 1 }
+  },
+  "definitions": {
+    "signatureStatus": {
+      "type": "string",
+      "description": "Authenticode 签名状态；'签名状态未知' 不等于恶意",
+      "enum": [
+        "有效",
+        "未签名",
+        "签名状态未知",
+        "文件不存在",
+        "未知"
+      ]
+    },
+    "service": {
+      "type": "object",
+      "required": ["name", "path", "start_type", "account"],
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "display_name": { "type": "string" },
+        "path": { "type": "string" },
+        "exe": { "type": "string" },
+        "start_type": { "type": "string" },
+        "state": { "type": "string" },
+        "account": { "type": "string" },
+        "signature": { "$ref": "#/definitions/signatureStatus" }
+      }
+    },
+    "driver": {
+      "type": "object",
+      "required": ["name", "state"],
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "display_name": { "type": "string" },
+        "state": { "type": "string" },
+        "start_type": { "type": "string" },
+        "path": { "type": "string" },
+        "is_known_filter": { "type": "boolean" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "required": ["name", "pid", "path"],
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "pid": { "type": "integer", "minimum": 0 },
+        "path": { "type": "string" },
+        "command_line": { "type": "string" },
+        "start_time": { "type": "string" },
+        "signature": { "$ref": "#/definitions/signatureStatus" }
+      }
+    },
+    "registryKey": {
+      "type": "object",
+      "required": ["path", "exists", "subkeys"],
+      "additionalProperties": true,
+      "properties": {
+        "path": { "type": "string" },
+        "exists": { "type": "boolean" },
+        "subkeys": { "type": "array", "items": { "type": "string" } },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "webEndpoint": {
+      "type": "object",
+      "required": ["url", "reachable"],
+      "additionalProperties": true,
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "始终为 127.0.0.1 回环地址",
+          "pattern": "^https?://127\\.0\\.0\\.1(:[0-9]{1,5})?/"
+        },
+        "reachable": { "type": "boolean" },
+        "skipped": { "type": "boolean" },
+        "status_code": { "type": ["integer", "null"] },
+        "matched_hint": { "type": "array", "items": { "type": "string" } },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "directory": {
+      "type": "object",
+      "required": ["path", "exists", "exe_count"],
+      "additionalProperties": true,
+      "properties": {
+        "path": { "type": "string" },
+        "exists": { "type": "boolean" },
+        "exe_count": { "type": "integer", "minimum": 0 },
+        "exe_files": { "type": "array", "items": { "type": "string" } },
+        "suspicious": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "name", "matched"],
+            "additionalProperties": true,
+            "properties": {
+              "path": { "type": "string" },
+              "name": { "type": "string" },
+              "matched": { "type": "string" },
+              "signature": { "$ref": "#/definitions/signatureStatus" }
+            }
+          }
+        },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "startupEntry": {
+      "type": "object",
+      "required": ["key", "name", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string" },
+        "name": { "type": "string" },
+        "value": { "type": "string" }
+      }
+    },
+    "listeningPort": {
+      "type": "object",
+      "required": ["port", "local_address", "pid"],
+      "additionalProperties": true,
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "local_address": { "type": "string" },
+        "pid": { "type": "integer", "minimum": 0 },
+        "process": { "type": "string" }
+      }
+    }
+  }
+}

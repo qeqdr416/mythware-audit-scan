@@ -1,0 +1,14 @@
+# 扫描产物（含本机主机名、路径等信息，不入库）
+result.json
+result.md
+out/
+
+# 临时/测试
+_test_*.ps1
+_test_out*/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store

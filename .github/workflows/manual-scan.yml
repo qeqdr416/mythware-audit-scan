@@ -1,0 +1,78 @@
+name: manual-scan
+
+# 仅在仓库维护者手动点击 "Run workflow" 时执行。
+# 不配置 schedule / push 触发，避免任何自动化扫描行为。
+on:
+  workflow_dispatch:
+    inputs:
+      skip_web_probe:
+        description: '跳过 127.0.0.1/hostmanage 回环探测'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Mythware audit scan (read-only)
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show PowerShell version
+        shell: pwsh
+        run: $PSVersionTable | Out-String
+
+      - name: Parse check (syntax only, PowerShell 5.1)
+        shell: powershell
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path '.\Scan-MythwareAudit.ps1'),
+            [ref]$null,
+            [ref]$errors
+          )
+          if ($errors -and $errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Host $_.Message }
+            throw "语法解析失败：$($errors.Count) 个错误"
+          }
+          Write-Host "语法解析通过。"
+
+      - name: Run read-only scan
+        shell: powershell
+        env:
+          SKIP_PROBE: ${{ inputs.skip_web_probe }}
+        run: |
+          $args = @('-OutputPath', '.\out\result.json', '-MarkdownPath', '.\out\result.md')
+          if ($env:SKIP_PROBE -eq 'true') { $args += '-SkipWebProbe' }
+          New-Item -ItemType Directory -Path .\out -Force | Out-Null
+          & .\Scan-MythwareAudit.ps1 @args
+          exit $LASTEXITCODE
+
+      - name: Validate output against schema
+        shell: pwsh
+        run: |
+          $json = Get-Content .\out\result.json -Raw -Encoding utf8 | ConvertFrom-Json
+          if (-not $json.risk_level) { throw 'result.json 缺少 risk_level' }
+          if (@('low','medium','high') -notcontains $json.risk_level) { throw "risk_level 非法: $($json.risk_level)" }
+          foreach ($k in 'services','drivers','processes','registry_keys','web_endpoints','mythware_directories') {
+            if ($null -eq $json.findings.$k) { throw "findings.$k 缺失" }
+          }
+          Write-Host "risk_level = $($json.risk_level)"
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mythware-audit-result
+          path: out/
+          if-no-files-found: warn
+          retention-days: 7
